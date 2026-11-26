@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#315cf5">
+<meta name="description" content="DocNex AI document workspace">
+<title>DocNex AI | Document Workspace</title>
+<style>
+:root{--blue:#315cf5;--ink:#17213b;--muted:#69758d;--bg:#f5f7fc;--line:#e6eaf2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:15px max(18px,calc((100% - 1100px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:800;font-size:21px}.brand span{color:var(--blue)}.tag{font-size:12px;color:var(--muted)}
+main{max-width:1100px;margin:30px auto;padding:0 18px}.hero{background:linear-gradient(120deg,#2445c8,#6682ff);color:white;border-radius:20px;padding:30px}.hero h1{margin:0 0 10px;font-size:clamp(25px,5vw,36px)}.hero p{margin:0;line-height:1.6;color:#e8edff;max-width:650px}
+.layout{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;margin-top:20px}.panel{background:#fff;border:1px solid var(--line);border-radius:17px;padding:22px}.panel h2{font-size:18px;margin:0 0 8px}.muted{font-size:13px;color:var(--muted);line-height:1.55}
+.drop{margin-top:17px;border:2px dashed #b9c7f2;border-radius:14px;padding:25px 15px;text-align:center;background:#fbfcff}.cloud{font-size:32px;color:var(--blue)}button{border:0;border-radius:10px;background:var(--blue);color:#fff;padding:12px 17px;font-weight:700;font-size:14px;cursor:pointer}button.secondary{background:#edf1ff;color:var(--blue)}button:focus,input:focus{outline:3px solid #b9c8ff;outline-offset:2px}input[type=file]{display:none}
+#status{margin-top:12px;font-size:13px;color:#28764b;overflow-wrap:anywhere}.doc{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}.doc strong{font-size:13px;overflow-wrap:anywhere}.doc small{display:block;color:var(--muted);margin-top:4px}.doc-actions{display:flex;gap:7px;flex-shrink:0}.doc-actions button{padding:8px 10px;font-size:12px}.empty{padding:25px 5px;text-align:center;color:var(--muted);font-size:13px}
+.viewer{margin-top:18px;display:none}.viewer iframe{width:100%;height:520px;border:1px solid var(--line);border-radius:12px}.viewer-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.notice{margin-top:18px;background:#fff8e7;border:1px solid #f2dfaa;border-radius:12px;padding:13px;color:#73551a;font-size:12px;line-height:1.55}
+footer{text-align:center;color:#98a1b4;font-size:12px;padding:25px}
+@media(max-width:720px){main{margin:18px auto}.layout{grid-template-columns:1fr}.hero{padding:24px}.panel{padding:18px}.viewer iframe{height:420px}.doc{align-items:flex-start}.doc-actions{flex-direction:column}}
+.ai-panel{margin-top:18px;border:1px solid var(--line);border-radius:12px;padding:15px;background:#fbfcff;display:none}.ai-panel h3{margin:0 0 10px;font-size:16px}.ai-output{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:14px;margin-top:10px}.chat-row{display:flex;gap:8px;margin-top:10px}.chat-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:11px}.doc-actions{flex-wrap:wrap}.doc-actions button.ai-btn{background:#edf1ff;color:var(--blue)}
+@media(max-width:720px){.chat-row{flex-direction:column}.doc-actions{flex-direction:row;justify-content:flex-end}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+<header><div class="brand">DocNex <span>AI</span></div><div class="tag">Your document workspace</div></header>
+<main>
+<section class="hero"><h1>Understand your documents, faster.</h1><p>Upload PDFs, keep them in your current session, and preview them directly in your browser. This starter version works without an account or API key.</p></section>
+<div class="layout">
+<section class="panel">
+<h2>Upload a PDF</h2><p class="muted">Select a PDF from your phone or computer. AI requests send extracted document text to DocNex AI backend for processing.</p>
+<div class="drop"><div class="cloud">⇧</div><p class="muted">Choose a PDF file (up to 20 MB)</p><input id="picker" type="file" accept=".pdf,application/pdf"><button id="choose">Choose PDF</button><div id="status" role="status" aria-live="polite"></div></div>
+<div class="viewer" id="viewer"><div class="viewer-head"><strong id="viewTitle">PDF preview</strong><button class="secondary" id="close">Close preview</button></div><iframe id="frame" title="PDF preview"></iframe></div>
+</section>
+<section class="panel">
+<h2>My documents</h2><p class="muted">PDFs you select will appear here while this page remains open.</p>
+<div id="docs"><div class="empty">No documents selected yet.</div></div>
+</section>
+</div>
+<div class="notice"><b>Privacy note:</b> PDF text is sent to the DocNex AI backend when you request a summary or chat response. Avoid uploading sensitive documents. Never put your private Gemini API key in browser JavaScript.</div>
+</main>
+<footer>© 2026 DocNex AI · Student project</footer>
+<script>
+const API_URL="https://script.google.com/macros/s/AKfycbyAeQXQDempWiEZXR7ZADLsRBKeGJbqczG5-grvOv_cypqqJKkPhUTwpuy56iTmL1_v/exec";
+if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";}
+const picker=document.getElementById('picker'), docs=document.getElementById('docs'), statusBox=document.getElementById('status');
+const viewer=document.getElementById('viewer'), frame=document.getElementById('frame'), viewTitle=document.getElementById('viewTitle');
+let files=[];
+document.getElementById('choose').addEventListener('click',()=>picker.click());
+picker.addEventListener('change',()=>{
+ const f=picker.files && picker.files[0]; if(!f)return;
+ if(f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf')){statusBox.textContent='Please select a PDF file.';picker.value='';return;}
+ if(f.size>20*1024*1024){statusBox.textContent='This file is larger than 20 MB. Choose a smaller PDF.';picker.value='';return;}
+ files.push({file:f,url:URL.createObjectURL(f),id:Date.now()+Math.random(),text:null});
+ statusBox.textContent='Added: '+f.name;
+ picker.value=''; render();
+});
+async function extractPdfText(item){
+ if(item.text!==null)return item.text;
+ if(!window.pdfjsLib)throw new Error('PDF text extractor did not load. Check your internet connection and reload.');
+ statusBox.textContent='Extracting text from '+item.file.name+'…';
+ const buffer=await item.file.arrayBuffer();
+ const pdf=await pdfjsLib.getDocument({data:buffer}).promise;
+ let chunks=[];
+ for(let pageNum=1;pageNum<=pdf.numPages;pageNum++){
+  const page=await pdf.getPage(pageNum);const content=await page.getTextContent();
+  chunks.push(content.items.map(x=>x.str).join(' '));
+ }
+ item.text=chunks.join('\n\n').trim();
+ if(!item.text)throw new Error('No selectable text found in this PDF. It may be scanned; OCR is not available yet.');
+ return item.text;
+}
+async function callAI(action,item,question=''){
+ const text=await extractPdfText(item);
+ statusBox.textContent=action==='summary'?'Generating AI summary…':'Sending question to DocNex AI…';
+ const payload={action,documentText:text.slice(0,60000),question};
+ let response;
+ try{
+  response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
+ }catch(err){throw new Error('Could not reach the AI backend. Check deployment access and network. Details: '+err.message);}
+ if(!response.ok)throw new Error('Backend returned HTTP '+response.status+'.');
+ const result=await response.json();
+ if(!result.success)throw new Error(result.error||'AI request failed.');
+ statusBox.textContent='AI response received.';
+ return result.answer;
+}
+function render(){
+ docs.innerHTML='';
+ if(!files.length){docs.innerHTML='<div class="empty">No documents selected yet.</div>';return;}
+ files.forEach(item=>{
+  const row=document.createElement('div');row.className='doc';
+  const info=document.createElement('div');const name=document.createElement('strong');name.textContent=item.file.name;
+  const size=document.createElement('small');size.textContent=(item.file.size/1024/1024).toFixed(2)+' MB';
+  info.append(name,size);
+  const actions=document.createElement('div');actions.className='doc-actions';
+  const open=document.createElement('button');open.textContent='Preview';open.addEventListener('click',()=>{frame.src=item.url;viewTitle.textContent=item.file.name;viewer.style.display='block';viewer.scrollIntoView({behavior:'smooth',block:'start'});});
+  const summary=document.createElement('button');summary.textContent='AI Summary';summary.className='ai-btn';summary.addEventListener('click',async()=>{panel.style.display='block';panel.scrollIntoView({behavior:'smooth',block:'start'});heading.textContent='AI Summary — '+item.file.name;output.textContent='Preparing document…';chatForm.style.display='none';try{output.textContent=await callAI('summary',item);}catch(e){output.textContent='Error: '+e.message;statusBox.textContent='AI summary failed.';}});
+  const chat=document.createElement('button');chat.textContent='Chat';chat.className='ai-btn';chat.addEventListener('click',()=>{panel.style.display='block';panel.scrollIntoView({behavior:'smooth',block:'start'});heading.textContent='Chat with '+item.file.name;output.textContent='Ask a question about this PDF below.';chatForm.style.display='flex';activeChatFile=item;});
+  const remove=document.createElement('button');remove.textContent='Remove';remove.className='secondary';remove.addEventListener('click',()=>{URL.revokeObjectURL(item.url);files=files.filter(x=>x.id!==item.id);if(!files.length){viewer.style.display='none';frame.src='about:blank';panel.style.display='none';}render();});
+  actions.append(open,summary,chat,remove);row.append(info,actions);docs.append(row);
+ });
+}
+const panel=document.createElement('section');panel.className='ai-panel';panel.id='aiPanel';
+const heading=document.createElement('h3');heading.textContent='DocNex AI';
+const output=document.createElement('div');output.className='ai-output';output.setAttribute('aria-live','polite');
+const chatForm=document.createElement('form');chatForm.className='chat-row';chatForm.style.display='none';
+const chatInput=document.createElement('input');chatInput.type='text';chatInput.placeholder='Ask a question about this PDF…';chatInput.required=true;
+const send=document.createElement('button');send.textContent='Send';chatForm.append(chatInput,send);
+let activeChatFile=null;
+chatForm.addEventListener('submit',async(e)=>{e.preventDefault();if(!activeChatFile)return;const question=chatInput.value.trim();if(!question)return;chatInput.value='';output.textContent='Thinking…';send.disabled=true;try{const answer=await callAI('chat',activeChatFile,question);output.textContent='You: '+question+'\n\nDocNex AI: '+answer;}catch(err){output.textContent='Error: '+err.message;statusBox.textContent='Chat request failed.';}finally{send.disabled=false;}});
+panel.append(heading,output,chatForm);
+document.querySelector('.layout').after(panel);
+document.getElementById('close').addEventListener('click',()=>{viewer.style.display='none';frame.src='about:blank';});
+window.addEventListener('beforeunload',()=>files.forEach(x=>URL.revokeObjectURL(x.url)));
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js")
+      .then(() => console.log("DocNex AI Service Worker registered"))
+      .catch((error) => console.error("Service Worker error:", error));
+  });
+}
+</script>
+</body>
+</html>
